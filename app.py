@@ -8,10 +8,10 @@ from io import BytesIO
 from PIL import Image
 
 # ========== 你的 API 配置 ==========
-API_KEY = "ark-44d1f5a4-811f-445f-ba24-7a613966e1a0-3b7f6"
+API_KEY = "你的api_key"
 # 你的推理接入点 ID
 MODEL_ID = "ep-20260505141841-cjvk5"
-API_URL = ""
+API_URL = "你的api_url"
 
 def generate_image_with_seedream(prompt, reference_image=None):
     headers = {
