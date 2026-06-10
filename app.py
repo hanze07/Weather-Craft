@@ -11,7 +11,7 @@ from PIL import Image
 API_KEY = "ark-44d1f5a4-811f-445f-ba24-7a613966e1a0-3b7f6"
 # 你的推理接入点 ID
 MODEL_ID = "ep-20260505141841-cjvk5"
-API_URL = "https://ark.cn-beijing.volces.com/api/v3/images/generations"
+API_URL = ""
 
 def generate_image_with_seedream(prompt, reference_image=None):
     headers = {
