@@ -1,3 +1,4 @@
+import os
 import gradio as gr
 import requests
 import json
@@ -6,12 +7,26 @@ import cv2
 import numpy as np
 from io import BytesIO
 from PIL import Image
+from dotenv import load_dotenv
 
-# ========== 你的 API 配置 ==========
-API_KEY = "你的api_key"
-# 你的推理接入点 ID
-MODEL_ID = "ep-20260505141841-cjvk5"
-API_URL = "你的api_url"
+load_dotenv()
+
+API_KEY = os.getenv("DOUBAO_API_KEY", "")
+MODEL_ID = os.getenv("MODEL_ID", "ep-20260505141841-cjvk5")
+API_URL = "https://ark.cn-beijing.volces.com/api/v3/images/generations"
+
+if not API_KEY:
+    print("=" * 50)
+    print("❌ 错误: 未找到 DOUBAO_API_KEY")
+    print("=" * 50)
+    print("请按以下步骤配置:")
+    print("  1. 复制 .env.example 为 .env")
+    print("     copy .env.example .env")
+    print("  2. 编辑 .env 文件，填入你的 API Key")
+    print("     DOUBAO_API_KEY=你的真实密钥")
+    print("  3. 重新运行 python app.py")
+    print("=" * 50)
+    exit(1)
 
 def generate_image_with_seedream(prompt, reference_image=None):
     headers = {

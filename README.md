@@ -11,7 +11,45 @@
 
 ## 🚀 快速开始
 
-### 1. 安装依赖
+### 方式一：Windows 一键启动（推荐）
+
+1. 克隆项目：
+```bash
+git clone <仓库地址>
+cd WeatherCraft
+```
+
+2. 创建配置文件：
+```bash
+copy .env.example .env
+```
+
+3. 编辑 `.env` 文件，填入你的豆包 API Key：
+```
+DOUBAO_API_KEY=你的真实密钥
+MODEL_ID=ep-20260505141841-cjvk5
+```
+
+4. 双击运行 `run.bat`，脚本会自动安装依赖并启动。
+
+### 方式二：手动启动
 
 ```bash
+git clone <仓库地址>
+cd WeatherCraft
+cp .env.example .env
+# 编辑 .env 填入 API Key
 pip install -r requirements.txt
+python app.py
+```
+
+启动后浏览器访问终端显示的地址即可使用。
+
+## ⚙️ 配置说明
+
+| 变量 | 说明 | 示例 |
+|------|------|------|
+| `DOUBAO_API_KEY` | 豆包 API 密钥 | `ark-xxxxx` |
+| `MODEL_ID` | 推理接入点 ID | `ep-20260505141841-cjvk5` |
+
+> ⚠️ `.env` 文件已被 `.gitignore` 忽略，不会被上传到仓库，请放心填写。
