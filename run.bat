@@ -1,48 +1,71 @@
 @echo off
-chcp 65001 >nul
 echo ========================================
-echo   WeatherCraft AI 一键启动
+echo   WeatherCraft AI - One Click Start
 echo ========================================
 echo.
 
-REM 检查 Python
+REM Check Python
 python --version >nul 2>&1
 if errorlevel 1 (
-    echo [错误] 未检测到 Python，请先安装 Python 3.8+
-    echo 下载地址: https://www.python.org/downloads/
+    echo [ERROR] Python not found. Please install Python 3.8+
+    echo Download: https://www.python.org/downloads/
     pause
     exit /b 1
 )
 
-REM 检查并安装依赖
-echo [1/3] 检查依赖...
+REM Check virtual environment
+python -c "import sys; sys.exit(0 if sys.prefix == sys.base_prefix else 1)" >nul 2>&1
+if not errorlevel 1 (
+    echo [WARNING] Running in global Python environment
+    echo [TIP] If you encounter dependency conflicts, consider using a venv:
+    echo   python -m venv venv
+    echo   venv\Scripts\activate
+    echo   pip install -r requirements.txt
+    echo.
+)
+
+REM Check and install dependencies
+echo [1/4] Checking dependencies...
 pip show python-dotenv >nul 2>&1
 if errorlevel 1 (
-    echo [提示] 依赖未安装，正在安装...
+    echo [INFO] Installing dependencies...
     pip install -r requirements.txt
     if errorlevel 1 (
-        echo [错误] 依赖安装失败
+        echo [ERROR] Failed to install dependencies
         pause
         exit /b 1
     )
 ) else (
-    echo [提示] 依赖已安装
+    echo [INFO] Dependencies already installed
 )
 
-REM 检查 .env 文件
-echo [2/3] 检查配置...
+REM Fix huggingface-hub compatibility
+echo [2/4] Checking huggingface-hub version...
+python -c "import huggingface_hub; from packaging import version; exit(0 if version.parse(huggingface_hub.__version__) >= version.parse('0.28.0') else 1)" >nul 2>&1
+if not errorlevel 1 (
+    echo [WARNING] huggingface-hub >= 0.28.0 detected, downgrading to 0.27.1...
+    pip install "huggingface-hub==0.27.1"
+    if errorlevel 1 (
+        echo [INFO] Downgrade failed, trying to upgrade gradio instead...
+        pip install --upgrade gradio
+    )
+) else (
+    echo [INFO] huggingface-hub version is compatible
+)
+
+REM Check .env file
+echo [3/4] Checking config...
 if not exist .env (
-    echo [警告] 未找到 .env 文件！
-    echo 请执行以下命令创建配置:
-    echo   copy .env.example .env
-    echo 然后编辑 .env 填入你的 API Key
+    echo [WARNING] .env file not found!
+    echo Please run: copy .env.example .env
+    echo Then edit .env and fill in your API Key
     pause
     exit /b 1
 )
-echo [提示] 配置文件已找到
+echo [INFO] Config file found
 
-REM 启动应用
-echo [3/3] 启动 WeatherCraft...
+REM Start app
+echo [4/4] Starting WeatherCraft...
 echo.
 python app.py
 pause

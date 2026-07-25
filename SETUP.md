@@ -151,6 +151,35 @@ copy .env.example .env
 - 检查 API Key 是否过期
 - 确认方舟平台中该接入点状态正常
 
+### Q: 启动报错 `cannot import name 'HfFolder' from 'huggingface_hub'`
+
+`huggingface-hub` 0.28.0+ 移除了 `HfFolder`，导致旧版 gradio 启动失败。解决方法：
+
+```bash
+pip install --upgrade gradio
+```
+
+或降级 huggingface-hub：
+
+```bash
+pip install "huggingface-hub==0.27.1"
+```
+
+> `run.bat` 已内置自动检测和修复，正常情况下无需手动处理。
+
+### Q: 依赖冲突频繁
+
+建议使用虚拟环境隔离依赖：
+
+```bash
+python -m venv venv
+venv\Scripts\activate        # Windows
+source venv/bin/activate     # Linux/macOS
+pip install -r requirements.txt
+```
+
+`run.bat` 启动时会检测并提示是否运行在全局环境中。
+
 ---
 
 ## 📁 项目文件结构

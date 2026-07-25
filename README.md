@@ -53,3 +53,21 @@ python app.py
 | `MODEL_ID` | 推理接入点 ID | `ep-20260505141841-cjvk5` |
 
 > ⚠️ `.env` 文件已被 `.gitignore` 忽略，不会被上传到仓库，请放心填写。
+
+## 🐛 常见问题
+
+### 启动报错 `ImportError: cannot import name 'HfFolder' from 'huggingface_hub'`
+
+这是 `huggingface-hub` 版本过高导致的兼容性问题。解决方法：
+
+```bash
+pip install --upgrade gradio
+```
+
+或者降级 `huggingface-hub`：
+
+```bash
+pip install "huggingface-hub==0.27.1"
+```
+
+> `run.bat` 已内置自动检测，会自动处理此问题。
