@@ -3,7 +3,6 @@ import gradio as gr
 import requests
 import json
 import base64
-import cv2
 import numpy as np
 from io import BytesIO
 from PIL import Image
@@ -13,6 +12,7 @@ load_dotenv()
 
 API_KEY = os.getenv("DOUBAO_API_KEY", "")
 MODEL_ID = os.getenv("MODEL_ID", "ep-20260505141841-cjvk5")
+WATERMARK = os.getenv("WATERMARK", "true").lower() not in ("0", "false", "no")
 API_URL = "https://ark.cn-beijing.volces.com/api/v3/images/generations"
 
 if not API_KEY:
@@ -28,97 +28,109 @@ if not API_KEY:
     print("=" * 50)
     exit(1)
 
+
 def generate_image_with_seedream(prompt, reference_image=None):
     headers = {
         "Content-Type": "application/json",
         "Authorization": f"Bearer {API_KEY}"
     }
-    
+
     payload = {
         "model": MODEL_ID,
         "prompt": prompt,
         "size": "2K",
         "response_format": "url",
-        "watermark": True,
+        "watermark": WATERMARK,
         "sequential_image_generation": "disabled"
     }
-    
-    # 如果有参考图片，转为 base64
+
+    # 如果有参考图片，转为 base64（Gradio numpy 为 RGB，无需 cv2 转换）
     if reference_image is not None:
         if isinstance(reference_image, np.ndarray):
-            pil_img = Image.fromarray(cv2.cvtColor(reference_image, cv2.COLOR_BGR2RGB))
+            pil_img = Image.fromarray(reference_image)
         else:
             pil_img = reference_image
-        
+
         buffered = BytesIO()
         pil_img.save(buffered, format="PNG")
         img_base64 = base64.b64encode(buffered.getvalue()).decode('utf-8')
         payload["image"] = f"data:image/png;base64,{img_base64}"
-    
+
     try:
-        response = requests.post(API_URL, headers=headers, json=payload, timeout=60)
+        response = requests.post(API_URL, headers=headers, json=payload, timeout=120)
         print(f"状态码: {response.status_code}")
-        
+
         if response.status_code == 200:
             result = response.json()
-            image_url = result["data"][0]["url"]
+            data = result.get("data")
+            if not data or "url" not in data[0]:
+                return None, f"API 返回异常: {result}"
+            image_url = data[0]["url"]
             return image_url, None
         else:
-            return None, f"API 错误: {response.status_code}"
+            return None, f"API 错误: {response.status_code} - {response.text}"
     except Exception as e:
         return None, f"请求失败: {str(e)}"
 
+
 def download_image(url):
     try:
-        response = requests.get(url, timeout=30)
+        response = requests.get(url, timeout=60)
         img = Image.open(BytesIO(response.content))
-        return cv2.cvtColor(np.array(img), cv2.COLOR_RGB2BGR)
+        # Gradio numpy 期望 RGB，直接返回数组
+        return np.array(img.convert("RGB"))
     except Exception as e:
         return None
 
+
 def enhance_prompt(user_input):
-    return f"Transform this image to {user_input}. Photorealistic, high quality, 4K, preserve main composition."
+    # 豆包 Seedream 原生支持中文，直接以用户描述为核心并补充风格约束
+    return (
+        f"{user_input}，写实摄影风格，高清4K，保持原图主要构图与主体不变，"
+        f"将画面天气与天空改为所描述的效果，光线自然。"
+    )
 
-session_history = []
 
-def process_message(image, message, history_text):
+def process_message(image, message, history):
     if image is None:
-        yield None, "⚠️ 请先上传图片", history_text, ""
+        yield None, "⚠️ 请先上传图片", history, ""
         return
-    
+
     if not message or not message.strip():
-        yield None, "⚠️ 请输入需求", history_text, ""
+        yield None, "⚠️ 请输入需求", history, ""
         return
-    
-    session_history.append(f"👤 {message}")
-    yield None, "🎨 生成中...", "\n".join(session_history[-10:]), ""
-    
+
+    history = history + [f"👤 {message}"]
+    yield None, "🎨 生成中...", history, ""
+
     enhanced_prompt = enhance_prompt(message)
     result_url, error = generate_image_with_seedream(enhanced_prompt, image)
-    
+
     if error:
-        session_history.append(f"🤖 {error}")
-        yield None, f"❌ {error}", "\n".join(session_history[-10:]), ""
+        history = history + [f"🤖 {error}"]
+        yield None, f"❌ {error}", history, ""
         return
-    
+
     result_img = download_image(result_url)
     if result_img is None:
-        session_history.append(f"🤖 下载失败")
-        yield None, "❌ 下载失败", "\n".join(session_history[-10:]), ""
+        history = history + ["🤖 下载失败"]
+        yield None, "❌ 下载失败", history, ""
         return
-    
-    session_history.append(f"🤖 已生成: {message}")
-    yield result_img, "✅ 生成成功", "\n".join(session_history[-10:]), ""
+
+    history = history + [f"🤖 已生成: {message}"]
+    yield result_img, "✅ 生成成功", history, ""
+
 
 def clear_all():
-    global session_history
-    session_history = []
-    return None, None, "🔄 已重置", "", ""
+    return None, None, [], ""
+
 
 # ========== 界面 ==========
 with gr.Blocks(title="WeatherCraft AI") as demo:
     gr.Markdown("# 🌤️ WeatherCraft AI\n图片上传 → 描述天气 → AI 生成")
-    
+
+    history_state = gr.State([])
+
     with gr.Row():
         with gr.Column():
             input_img = gr.Image(type="numpy", label="📷 上传图片", height=300)
@@ -129,9 +141,20 @@ with gr.Blocks(title="WeatherCraft AI") as demo:
         with gr.Column():
             output_img = gr.Image(type="numpy", label="🎯 AI 生成结果", height=300)
             history_text = gr.Textbox(label="📜 对话记录", lines=10, interactive=False)
-    
-    send_btn.click(process_message, [input_img, msg, history_text], [output_img, status, history_text, msg])
+
+    send_btn.click(
+        process_message,
+        [input_img, msg, history_state],
+        [output_img, status, history_state, msg]
+    )
+    # 用 State 驱动 history_text 显示
+    history_state.change(lambda h: "\n".join(h[-10:]), history_state, history_text)
     reset_btn.click(clear_all, [], [input_img, output_img, status, history_text, msg])
 
+    # 重置后清空 State
+    reset_btn.click(lambda: [], None, history_state)
+
 if __name__ == "__main__":
-    demo.launch(share=True)
+    # 默认不开启公网分享；如需公网访问，设置环境变量 SHARE=true
+    share = os.getenv("SHARE", "false").lower() in ("1", "true", "yes")
+    demo.launch(share=share)
